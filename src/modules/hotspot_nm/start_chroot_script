@@ -14,6 +14,9 @@ check_install_pkgs network-manager dnsmasq-base iw rfkill
 unpack /filesystem/root /
 chmod 0755 /usr/bin/ratos-autohotspot
 
+# CustomPiOS only exports variables prefixed with the module name into the chroot.
+: "${HOTSPOT_NM_NAME:?not set}" "${HOTSPOT_NM_PASSWORD:?not set}" "${HOTSPOT_NM_CHANNEL:?not set}"
+
 CONNECTION_FILE=/etc/NetworkManager/system-connections/RatOS-hotspot.nmconnection
 mkdir -p "$(dirname "${CONNECTION_FILE}")"
 cat > "${CONNECTION_FILE}" << __EOF
@@ -25,12 +28,12 @@ autoconnect=false
 [wifi]
 mode=ap
 band=bg
-channel=${HOTSPOT_CHANNEL}
-ssid=${HOTSPOT_NAME}
+channel=${HOTSPOT_NM_CHANNEL}
+ssid=${HOTSPOT_NM_NAME}
 
 [wifi-security]
 key-mgmt=wpa-psk
-psk=${HOTSPOT_PASSWORD}
+psk=${HOTSPOT_NM_PASSWORD}
 
 [ipv4]
 method=shared
