@@ -14,7 +14,11 @@ DOWNLOAD_URL_IMAGE="https://downloads.raspberrypi.com/raspios_oldstable_lite_arm
 
 # Install the configurator from the monorepo deployment branch
 # (app/ + configuration/ in one repository).
-RATOS_CONFIGURATOR_BRANCH="v2.1.x-deployment-2"
+# TEMPORARY: fork branch carrying the Bookworm fixes (NetworkManager wifi setup,
+# libopenblas0). Switch back to Rat-OS/RatOS-configurator v2.1.x-deployment-2
+# once those are merged there.
+RATOS_CONFIGURATOR_SHIP="https://github.com/matti125/RatOS-configurator.git"
+RATOS_CONFIGURATOR_BRANCH="bookworm-deployment"
 
 # Same as config/raspberry/default, except:
 # - udev_fix dropped (only relevant to Bullseye's udev)
@@ -27,5 +31,6 @@ export BASE_DISTRO
 export BASE_BOOT_MOUNT_PATH
 export DOWNLOAD_URL_CHECKSUM
 export DOWNLOAD_URL_IMAGE
+export RATOS_CONFIGURATOR_SHIP
 export RATOS_CONFIGURATOR_BRANCH
 export MODULES
