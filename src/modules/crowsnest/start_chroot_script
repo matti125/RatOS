@@ -23,7 +23,8 @@ CN_BUILD_PACKAGE_FILE="/tmp/cn_packages.lst"
 
 # Helper Func
 is_raspbian() {
-    if [[ -f /boot/config.txt ]] && [[ -f /etc/rpi-issue ]]; then
+    # config.txt lives in /boot/firmware since Bookworm, rpi-issue is enough to tell.
+    if [[ -f /etc/rpi-issue ]]; then
         echo "1"
     else
         echo "0"
