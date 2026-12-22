@@ -78,6 +78,31 @@ fi
 apt-get update --allow-releaseinfo-change
 # shellcheck disable=SC2086
 check_install_pkgs ${RATOS_DEPS}
+
+# TEMPORARY: the configurator's package list still names libopenblas-base, which was
+# replaced by libopenblas0 in Debian 12 (Bookworm). Without this shim both ratos-install.sh
+# and every later RatOS update fail in apt. Remove once the configurator handles it.
+if ! apt-cache policy libopenblas-base | grep -q "Candidate: [0-9]"; then
+    echo_green "Installing libopenblas-base compatibility package ..."
+    check_install_pkgs libopenblas0
+    SHIM_DIR="$(mktemp -d)"
+    mkdir -p "${SHIM_DIR}/libopenblas-base/DEBIAN"
+    cat > "${SHIM_DIR}/libopenblas-base/DEBIAN/control" << __EOF
+Package: libopenblas-base
+Version: 0.3.21+ratos1
+Architecture: all
+Maintainer: RatOS <noreply@ratos.invalid>
+Depends: libopenblas0
+Section: oldlibs
+Priority: optional
+Description: Compatibility package for libopenblas0
+ Empty package that depends on libopenblas0, for scripts that
+ still ask for the pre Debian 12 package name.
+__EOF
+    dpkg-deb --build "${SHIM_DIR}/libopenblas-base" "${SHIM_DIR}/libopenblas-base.deb"
+    dpkg -i "${SHIM_DIR}/libopenblas-base.deb"
+    rm -rf "${SHIM_DIR}"
+fi
 ## END Step 3
 
 
