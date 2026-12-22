@@ -4,6 +4,8 @@ on:
     branches:
       - "v2.x"
       - "v2.1.x"
+      # TEMPORARY: fork testing, remove before upstreaming
+      - "bookworm-arm64"
     paths:
       - "src/modules/**"
       - "src/build_dist"
@@ -50,6 +52,10 @@ jobs:
           CONFIG="${{ github.workspace }}/.github/workflow_config.yml"
           GROUP="buildtest"
           SINGLE="${{ github.event.inputs.config }}"
+          # TEMPORARY: fork testing, remove before upstreaming
+          if [[ -z "${SINGLE}" && "${{ github.ref_name }}" == "bookworm-arm64" ]]; then
+            SINGLE="raspberry/rpi64"
+          fi
           if [[ -n "${SINGLE}" ]]; then
             if [[ ! -f "${{ github.workspace }}/config/${SINGLE}" ]]; then
               echo "Unknown board config: ${SINGLE}" >&2
