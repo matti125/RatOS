@@ -1,18 +1,31 @@
 #!/usr/bin/env bash
 # Shebang for better file detection
 
+# 64-bit Raspberry Pi OS (Bookworm). One image for Pi 3, Pi 4 and Pi 5.
 BASE_ARCH="arm64"
+BASE_DISTRO="raspios64"
 
-# Keep for Bookworm template
-# DOWNLOAD_URL_CHECKSUM="https://downloads.raspberrypi.org/raspios_lite_arm64_latest.sha256"
-# DOWNLOAD_URL_IMAGE="https://downloads.raspberrypi.org/raspios_lite_arm64_latest.torrent"
+# Bookworm mounts the boot partition at /boot/firmware
+BASE_BOOT_MOUNT_PATH="boot/firmware"
 
-# New locations after Bullseye turned into 'oldstable'
-DOWNLOAD_URL_CHECKSUM="https://downloads.raspberrypi.com/raspios_oldstable_lite_arm64/images/raspios_oldstable_lite_arm64-2023-10-10/2023-05-03-raspios-bullseye-arm64-lite.img.xz.sha256"
-DOWNLOAD_URL_IMAGE="https://downloads.raspberrypi.com/raspios_oldstable_lite_arm64/images/raspios_oldstable_lite_arm64-2023-10-10/2023-05-03-raspios-bullseye-arm64-lite.img.xz.torrent"
+# Bookworm is 'oldstable' since Trixie was released. Pinned for reproducible builds.
+DOWNLOAD_URL_CHECKSUM="https://downloads.raspberrypi.com/raspios_oldstable_lite_arm64/images/raspios_oldstable_lite_arm64-2026-12-20/2026-12-20-raspios-bookworm-arm64-lite.img.xz.sha256"
+DOWNLOAD_URL_IMAGE="https://downloads.raspberrypi.com/raspios_oldstable_lite_arm64/images/raspios_oldstable_lite_arm64-2026-12-20/2026-12-20-raspios-bookworm-arm64-lite.img.xz.torrent"
 
+# Install the configurator from the monorepo deployment branch
+# (app/ + configuration/ in one repository).
+RATOS_CONFIGURATOR_BRANCH="v2.1.x-deployment-2"
+
+# Same as config/raspberry/default, except:
+# - udev_fix dropped (only relevant to Bullseye's udev)
+# - hotspot replaced by hotspot_nm (Bookworm uses NetworkManager)
+MODULES="base,pkgupgrade,network,piconfig,klipper,node,is_req_preinstall,moonraker,ratos(mainsail,crowsnest,linear_movement_analysis,timelapse,klipperscreen,rpi_mcu,disable-services(hotspot_nm),dfu-util),password-for-sudo,postrename"
 
 # export variables
 export BASE_ARCH
+export BASE_DISTRO
+export BASE_BOOT_MOUNT_PATH
 export DOWNLOAD_URL_CHECKSUM
 export DOWNLOAD_URL_IMAGE
+export RATOS_CONFIGURATOR_BRANCH
+export MODULES

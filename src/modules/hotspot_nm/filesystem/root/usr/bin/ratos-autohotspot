@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Starts the RatOS fallback hotspot if the wireless interface did not
+# connect to a known network shortly after boot.
+#
+# NetworkManager equivalent of autohotspotN from the 'hotspot' module.
+
+HOTSPOT_CONNECTION="RatOS-hotspot"
+# Seconds to wait for NetworkManager to join a known network.
+WAIT_FOR_WIFI=${WAIT_FOR_WIFI:-40}
+
+wifi_device() {
+	nmcli -t -f DEVICE,TYPE device status 2>/dev/null | awk -F: '$2=="wifi"{print $1; exit}'
+}
+
+wifi_state() {
+	nmcli -t -f DEVICE,STATE device status 2>/dev/null | awk -F: -v dev="$1" '$1==dev{print $2; exit}'
+}
+
+# A fresh Raspberry Pi OS image soft-blocks wifi until a country is set.
+rfkill unblock wlan 2>/dev/null || true
+nmcli radio wifi on 2>/dev/null || true
+
+# Wait for NetworkManager and the wireless interface to show up.
+for _ in $(seq 1 20); do
+	wifidev=$(wifi_device)
+	[ -n "$wifidev" ] && break
+	sleep 1
+done
+
+if [ -z "$wifidev" ]; then
+	echo "No wireless interface found, not starting hotspot."
+	exit 0
+fi
+
+for _ in $(seq 1 "$WAIT_FOR_WIFI"); do
+	if [ "$(wifi_state "$wifidev")" = "connected" ]; then
+		echo "$wifidev is connected, not starting hotspot."
+		exit 0
+	fi
+	sleep 1
+done
+
+echo "$wifidev did not connect to a known network, starting hotspot."
+nmcli connection up "$HOTSPOT_CONNECTION" ifname "$wifidev"

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# NetworkManager based fallback hotspot (Raspberry Pi OS Bookworm and later).
+# Keeps the same SSID, password and address as the hostapd based 'hotspot' module,
+# the configurator detects the hotspot by its 192.168.50.1 address.
+[ -n "$HOTSPOT_NAME" ] || HOTSPOT_NAME=RatOS
+[ -n "$HOTSPOT_PASSWORD" ] || HOTSPOT_PASSWORD=raspberry
+[ -n "$HOTSPOT_CHANNEL" ] || HOTSPOT_CHANNEL=6

@@ -17,13 +17,25 @@ install_cleanup_trap
 
 echo_green "Installing RatOS"
 
-pushd "/home/${BASE_USER}/printer_data/config"
-
-gitclone RATOS_CONFIG RatOS
-gitclone RATOS_THEME .theme
 pushd "/home/${BASE_USER}"
 gitclone RATOS_CONFIGURATOR ratos-configurator
 popd
+
+# The monorepo deployment branches ship the configurator in app/ and the
+# klipper configuration in configuration/. Older deployment branches have the
+# configurator at the repository root and the configuration in its own repository.
+if [[ -d "/home/${BASE_USER}/ratos-configurator/app" ]]; then
+    RATOS_APP_DIR="/home/${BASE_USER}/ratos-configurator/app"
+    echo_green "Monorepo layout detected, configuration will be symlinked by the configurator setup"
+else
+    RATOS_APP_DIR="/home/${BASE_USER}/ratos-configurator"
+fi
+
+pushd "/home/${BASE_USER}/printer_data/config"
+if [[ "${RATOS_APP_DIR}" != */app ]]; then
+    gitclone RATOS_CONFIG RatOS
+fi
+gitclone RATOS_THEME .theme
 popd
 
 unpack /filesystem/root /
@@ -70,11 +82,11 @@ check_install_pkgs ${RATOS_DEPS}
 
 
 # Install RatOS Configurator
-sudo -u "${BASE_USER}" bash /home/"${BASE_USER}"/ratos-configurator/scripts/setup.sh
+sudo -u "${BASE_USER}" bash "${RATOS_APP_DIR}"/scripts/setup.sh
 
 # Start the configurator so extensions can access the API
 echo "Starting RatOS Configurator"
-pushd "/home/${BASE_USER}/ratos-configurator"
+pushd "${RATOS_APP_DIR}"
 sudo -u "${BASE_USER}" npm run start &
 # Wait for configurator to start
 # shellcheck disable=SC2016

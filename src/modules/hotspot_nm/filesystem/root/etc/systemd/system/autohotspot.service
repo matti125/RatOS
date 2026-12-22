@@ -1,0 +1,10 @@
+[Unit]
+Description=Starts the RatOS hotspot when no known wifi network could be joined
+After=NetworkManager.service
+Wants=NetworkManager.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/ratos-autohotspot
+[Install]
+WantedBy=multi-user.target

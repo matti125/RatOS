@@ -42,6 +42,11 @@ sed -i 's/^dtoverlay=vc4-kms-v3d/#dtoverlay=vc4-kms-v3d/' /tmp/config.txt
 
 # Step 4: Concatenate files to config
 cat /tmp/config.txt /tmp/msos_config.txt >/tmp/config.new
+# The Pi 5 has no firmware KMS (fkms) driver; without full KMS it has no display output.
+# Only added on Bookworm and later, older firmware doesn't know the [pi5] filter.
+if [[ "${PICONFIG_CONFIG_TXT_FILE}" == /boot/firmware/* ]]; then
+    printf '\n[pi5]\ndtoverlay=vc4-kms-v3d\n\n[all]\n' >>/tmp/config.new
+fi
 
 # Step 5: Copy new config to "/boot/config.txt"
 cp /tmp/config.new "${PICONFIG_CONFIG_TXT_FILE}"
@@ -90,6 +95,7 @@ fi
 # Step 12: Enable autologin (required for Pi3's, Pi4's do this by default, for some reason)
 echo_green "Enable autologin..."
 systemctl set-default multi-user.target
+mkdir -p /etc/systemd/system/getty@tty1.service.d
 cat > /etc/systemd/system/getty@tty1.service.d/autologin.conf << EOF
 [Service]
 ExecStart=
