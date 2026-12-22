@@ -68,7 +68,8 @@ jobs:
 
   build:
     needs: setup
-    runs-on: ubuntu-latest
+    # qemu-user-static is not available on newer runner images
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -82,12 +83,96 @@ jobs:
           restore-keys: |
             ${{ matrix.config }}-apt-get-
 
-      - name: Build image
-        id: build
-        uses: mainsail-crew/MainsailOS-actions/build-image@master
+      # The steps below replace mainsail-crew/MainsailOS-actions/build-image, which no
+      # longer installs on current runners (it depends on the removed qemu-user-static package).
+      - name: Install dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes aria2 coreutils jq p7zip-full qemu-user-static binfmt-support zip
+
+      - name: Checkout CustomPiOS
+        uses: actions/checkout@v4
         with:
-          config: ${{ matrix.config }}
-          custompios-ref: 1.5.0
+          repository: guysoft/CustomPiOS
+          ref: 1.5.0
+          path: CustomPiOS
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          path: repository
+          submodules: true
+
+      - name: Read board config
+        id: build
+        shell: bash
+        run: |
+          IFS='/' read -r -a array <<< "${{ matrix.config }}"
+          TYPE=${array[0]}
+          SBC=${array[1]}
+          echo "type=${TYPE}" >> "$GITHUB_OUTPUT"
+          echo "sbc=${SBC}" >> "$GITHUB_OUTPUT"
+
+          for file in "config/default" "config/${TYPE}/default" "config/${TYPE}/${SBC}"; do
+            if [[ -f "./repository/${file}" ]]; then
+              cat "./repository/${file}" >> ./repository/src/config
+            fi
+          done
+
+          source ./repository/src/config
+          echo "Base image: ${DOWNLOAD_URL_IMAGE}"
+          echo "Modules: ${MODULES}"
+          echo "download_url_checksum=${DOWNLOAD_URL_CHECKSUM}" >> "$GITHUB_OUTPUT"
+          echo "download_url_image=${DOWNLOAD_URL_IMAGE}" >> "$GITHUB_OUTPUT"
+
+      - name: Base image checksum
+        id: checksum
+        shell: bash
+        run: |
+          CHECKSUM=$(curl -fsSL "${{ steps.build.outputs.download_url_checksum }}" | head -n 1 | cut -d' ' -f1)
+          if [[ ! "${CHECKSUM}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "Could not read a sha256 checksum for the base image" >&2
+            exit 1
+          fi
+          echo "checksum=${CHECKSUM}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache base image
+        id: base-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            repository/src/image/*.img.xz
+            repository/src/image/*.7z
+            repository/src/image/*.zip
+          key: base-image-${{ steps.checksum.outputs.checksum }}
+
+      - name: Download base image
+        if: steps.base-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          URL="${{ steps.build.outputs.download_url_image }}"
+          if [[ "${URL}" == *.torrent ]]; then
+            aria2c -d repository/src/image --seed-time=0 "${URL}"
+            rm -f repository/src/image/*.torrent
+          else
+            wget -P repository/src/image "${URL}"
+          fi
+
+      - name: Verify base image
+        shell: bash
+        run: |
+          cd repository/src/image
+          IMAGE_FILE=$(find . -maxdepth 1 -type f \( -name '*.img.xz' -o -name '*.7z' -o -name '*.zip' \) | head -n 1)
+          echo "${{ steps.checksum.outputs.checksum }}  ${IMAGE_FILE}" | sha256sum -c -
+
+      - name: Update CustomPiOS paths
+        shell: bash
+        run: cd repository/src && ../../CustomPiOS/src/update-custompios-paths
+
+      - name: Build image
+        shell: bash
+        run: sudo modprobe loop && cd repository/src && sudo bash -x ./build_dist
 
       - name: Rename image file
         id: move-image
