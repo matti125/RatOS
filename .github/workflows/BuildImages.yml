@@ -68,8 +68,9 @@ jobs:
 
   build:
     needs: setup
-    # qemu-user-static is not available on newer runner images
-    runs-on: ubuntu-24.04
+    # 64-bit Raspberry Pi images build natively on an arm64 runner, everything else is
+    # emulated with qemu-user-static (which is not available on newer runner images).
+    runs-on: ${{ endsWith(matrix.config, '/rpi64') && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -90,6 +91,24 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes aria2 coreutils jq p7zip-full qemu-user-static binfmt-support zip
+
+      # Without the "C" (credentials) flag setuid binaries such as sudo don't work
+      # inside the emulated chroot.
+      - name: Register qemu with credential support
+        if: runner.arch == 'X64'
+        shell: bash
+        run: |
+          register() {
+            local name="$1" magic="$2" mask="$3"
+            if [[ -e "/proc/sys/fs/binfmt_misc/${name}" ]]; then
+              echo -1 | sudo tee "/proc/sys/fs/binfmt_misc/${name}" > /dev/null
+            fi
+            echo ":${name}:M::${magic}:${mask}:/usr/bin/${name}-static:OCF" | sudo tee /proc/sys/fs/binfmt_misc/register > /dev/null
+            cat "/proc/sys/fs/binfmt_misc/${name}"
+          }
+          MASK='\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff'
+          register qemu-aarch64 '\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\xb7\x00' "${MASK}"
+          register qemu-arm '\x7fELF\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x28\x00' "${MASK}"
 
       - name: Checkout CustomPiOS
         uses: actions/checkout@v4
