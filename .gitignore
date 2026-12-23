@@ -23,3 +23,6 @@ build.log
 
 # Ignore built docs
 docs/**
+
+# Local builds (build-local.sh)
+build-output/
