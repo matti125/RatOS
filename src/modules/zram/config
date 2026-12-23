@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Compressed swap in RAM (zram), for boards with little memory.
+# Size of the zram swap device, in percent of the installed memory.
+[ -n "$ZRAM_PERCENT" ] || ZRAM_PERCENT=50
+# lz4 is the cheapest algorithm on the slow cores of a Pi 3.
+[ -n "$ZRAM_ALGO" ] || ZRAM_ALGO=lz4

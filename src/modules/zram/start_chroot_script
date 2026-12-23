@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Compressed swap in RAM (zram)
+# GPL V3
+########
+set -xe
+
+source /common.sh
+install_cleanup_trap
+
+# CustomPiOS only exports variables prefixed with the module name into the chroot.
+: "${ZRAM_PERCENT:?not set}" "${ZRAM_ALGO:?not set}"
+
+apt-get update --allow-releaseinfo-change
+check_install_pkgs zram-tools
+
+# Higher priority than the swap file on the SD card, which stays as a last resort
+# and is only touched once the zram device is full.
+cat > /etc/default/zramswap << __EOF
+# Written by the RatOS image build (zram module).
+ALGO=${ZRAM_ALGO}
+PERCENT=${ZRAM_PERCENT}
+PRIORITY=100
+__EOF
+
+# Swapping to zram is cheap, so let the kernel use it early, one page at a time.
+cat > /etc/sysctl.d/90-ratos-zram.conf << __EOF
+vm.swappiness=100
+vm.page-cluster=0
+__EOF
+
+systemctl_if_exists enable zramswap.service
