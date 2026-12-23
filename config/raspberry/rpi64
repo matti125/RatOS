@@ -29,3 +29,9 @@ export DOWNLOAD_URL_CHECKSUM
 export DOWNLOAD_URL_IMAGE
 export RATOS_CONFIGURATOR_BRANCH
 export MODULES
+
+# RatOS needs its own Klipper fork: the configurator's klippy extras (fastconfig)
+# crash mainline Klipper as soon as a frontend queries the config. The branch tip
+# is what the configurator's moonraker.conf pins.
+export KLIPPER_REPO_SHIP="https://github.com/Rat-OS/klipper.git"
+export KLIPPER_REPO_BRANCH="ratos/v2.1.x"
