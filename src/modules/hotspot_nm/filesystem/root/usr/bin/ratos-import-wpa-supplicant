@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Imports the wifi network the RatOS configurator wrote to wpa_supplicant.conf
+# into NetworkManager.
+#
+# The configurator's add-wifi-network.sh only writes wpa_supplicant.conf, which
+# nothing reads on Raspberry Pi OS Bookworm and later. This keeps the configurator
+# unmodified: once it talks to NetworkManager itself it no longer writes that file
+# and this script has nothing to do.
+
+CONF=/etc/wpa_supplicant/wpa_supplicant.conf
+CON_NAME="ratos-wifi"
+STAMP=/var/lib/ratos-wifi-import.sha256
+
+[ -f "$CONF" ] || exit 0
+
+checksum=$(sha256sum "$CONF" | cut -d' ' -f1)
+if [ "$(cat "$STAMP" 2>/dev/null)" = "$checksum" ] && nmcli -t -f NAME connection show | grep -qx "$CON_NAME"; then
+	# Already imported, replacing the connection would drop an active link.
+	exit 0
+fi
+
+# Ignore the commented examples in the file.
+active=$(grep -v '^[[:space:]]*#' "$CONF")
+value_of() {
+	printf '%s\n' "$active" | sed -n "s/^[[:space:]]*$1=\(.*\)$/\1/p" | head -n 1 | sed 's/[[:space:]]*$//'
+}
+unquote() {
+	local v=$1
+	v=${v#\"}
+	v=${v%\"}
+	printf '%s' "$v"
+}
+
+ssid=$(unquote "$(value_of ssid)")
+# Either a 64 digit hex key (as written by wpa_passphrase) or a quoted passphrase,
+# NetworkManager accepts both.
+psk=$(unquote "$(value_of psk)")
+country=$(value_of country)
+hidden="no"
+[ "$(value_of scan_ssid)" = "1" ] && hidden="yes"
+
+if [ -z "$ssid" ] || [ -z "$psk" ]; then
+	echo "No wifi network found in $CONF, nothing to import."
+	exit 0
+fi
+
+if [ -n "$country" ]; then
+	if command -v raspi-config > /dev/null; then
+		raspi-config nonint do_wifi_country "$country" || true
+	else
+		iw reg set "$country" || true
+	fi
+fi
+
+wifidev=$(nmcli -t -f DEVICE,TYPE device status | awk -F: '$2=="wifi"{print $1; exit}')
+wifidev=${wifidev:-wlan0}
+
+nmcli connection delete "$CON_NAME" > /dev/null 2>&1 || true
+
+# The network is only saved here and joined on the next boot. Activating it now
+# would take down the hotspot the user is configuring the printer through.
+if ! nmcli connection add type wifi ifname "$wifidev" con-name "$CON_NAME" \
+	ssid "$ssid" \
+	wifi.hidden "$hidden" \
+	wifi-sec.key-mgmt wpa-psk \
+	wifi-sec.psk "$psk" \
+	connection.autoconnect yes \
+	connection.autoconnect-priority 10 > /dev/null; then
+	echo "Failed to save wifi network '$ssid'."
+	exit 1
+fi
+
+echo "$checksum" > "$STAMP"
+echo "Imported wifi network '$ssid' into NetworkManager."

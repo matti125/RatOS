@@ -1,0 +1,10 @@
+[Unit]
+Description=Imports the wifi network set up in the RatOS configurator into NetworkManager
+After=NetworkManager.service
+Wants=NetworkManager.service
+Before=autohotspot.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ratos-import-wpa-supplicant
+[Install]
+WantedBy=multi-user.target

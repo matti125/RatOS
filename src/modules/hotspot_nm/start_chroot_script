@@ -12,7 +12,9 @@ apt-get update --allow-releaseinfo-change
 check_install_pkgs network-manager dnsmasq-base iw rfkill
 
 unpack /filesystem/root /
-chmod 0755 /usr/bin/ratos-autohotspot
+chmod 0755 /usr/bin/ratos-autohotspot /usr/bin/ratos-import-wpa-supplicant
+# The configurator writes its wifi network here, make sure the directory exists.
+mkdir -p /etc/wpa_supplicant
 
 # CustomPiOS only exports variables prefixed with the module name into the chroot.
 : "${HOTSPOT_NM_NAME:?not set}" "${HOTSPOT_NM_PASSWORD:?not set}" "${HOTSPOT_NM_CHANNEL:?not set}"
@@ -47,3 +49,5 @@ chown root:root "${CONNECTION_FILE}"
 chmod 0600 "${CONNECTION_FILE}"
 
 systemctl_if_exists enable autohotspot.service
+systemctl_if_exists enable ratos-wifi-import.service
+systemctl_if_exists enable ratos-wifi-import.path

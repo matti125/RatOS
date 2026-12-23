@@ -1,0 +1,7 @@
+[Unit]
+Description=Watches for wifi networks set up in the RatOS configurator
+[Path]
+PathChanged=/etc/wpa_supplicant/wpa_supplicant.conf
+Unit=ratos-wifi-import.service
+[Install]
+WantedBy=multi-user.target
