@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Fixes for problems found on a freshly flashed RatOS image that cannot be
+# solved in the image build, because they live in files the image installs
+# unmodified from upstream.
+#
+# The image installs this as a command. Run it on the printer after the
+# first-boot wizard:
+#
+#   ratos-post-flash-fixes
+#
+# or, for a newer copy of the script, from another machine:
+#
+#   ssh pi@<printer>.local 'bash -s' < ratos-post-flash-fixes
+#
+# It is safe to run more than once: a fix that is already in place, or that
+# upstream has since made unnecessary, is skipped. Each fix is temporary and
+# should be deleted from this script once upstream ships it.
+#
+# Note: fixes that patch the configurator leave its git checkout modified, so
+# Moonraker's update manager reports it as "dirty". Run this script again after
+# a RatOS update or a hard recovery, which restore the upstream files.
+
+set -euo pipefail
+
+RATOS_USER="${RATOS_USER:-pi}"
+CONFIGURATOR_DIR="${CONFIGURATOR_DIR:-/home/${RATOS_USER}/ratos-configurator}"
+RESTART_SERVICES="${RESTART_SERVICES:-yes}"
+
+restart_klipper=no
+applied=0
+skipped=0
+failed=0
+
+info() { echo "  $*"; }
+
+# apply_patch <name> <git checkout>; the patch is read from stdin.
+# Returns 0 if the patch was applied, 1 if skipped, 2 if it failed.
+apply_patch()
+{
+	local name="$1" repo="$2" patch
+	patch="$(mktemp)"
+	cat > "${patch}"
+	echo "${name}"
+	if [ ! -d "${repo}/.git" ]; then
+		info "FAILED: ${repo} is not a git checkout"
+		rm -f "${patch}"; failed=$((failed + 1)); return 2
+	fi
+	if git -C "${repo}" apply --reverse --check "${patch}" 2> /dev/null; then
+		info "already applied, skipped"
+		rm -f "${patch}"; skipped=$((skipped + 1)); return 1
+	fi
+	if ! git -C "${repo}" apply --check "${patch}" 2> /dev/null; then
+		info "FAILED: does not apply. The files have changed, upstream may have fixed this."
+		rm -f "${patch}"; failed=$((failed + 1)); return 2
+	fi
+	git -C "${repo}" apply "${patch}"
+	info "applied"
+	rm -f "${patch}"; applied=$((applied + 1)); return 0
+}
+
+# Klipper shuts down with "Unhandled exception during run" when a frontend
+# queries the ratos or fastconfig objects before klippy:connect has run. That
+# happens when the control board's USB link is not back yet after a firmware
+# restart, which a fast host such as a Pi 5 loses the race against.
+# Upstream fix: branch fix/ratos-status-before-connect of the configurator.
+fix_klippy_startup_race()
+{
+	local rc=0
+	apply_patch "Klipper shutdown on status query before connect" "${CONFIGURATOR_DIR}" << 'PATCH_EOF' || rc=$?
+diff --git a/configuration/klippy/fastconfig.py b/configuration/klippy/fastconfig.py
+index bc54fbee..7697b112 100644
+--- a/configuration/klippy/fastconfig.py
++++ b/configuration/klippy/fastconfig.py
+@@ -36,7 +36,12 @@ class ImmutablePrinterConfigStatusWrapper(Mapping):
+ 	
+ 	def get_status(self, eventtime=None):
+ 		if not self._initialized:
+-			raise RuntimeError(f"{self.name}: get_status called before initialization!")
++			# The snapshot is taken in the klippy:connect handler. API clients can
++			# query printer objects before that, for example while klippy is still
++			# waiting for an MCU serial port to appear after a firmware restart.
++			# Macros cannot run that early, so report an empty status instead of
++			# raising, which would shut klippy down.
++			return {}
+ 		return self
+ 	
+ 	def __deepcopy__(self, memo):
+diff --git a/configuration/klippy/ratos.py b/configuration/klippy/ratos.py
+index 75688a24..7103f3f2 100644
+--- a/configuration/klippy/ratos.py
++++ b/configuration/klippy/ratos.py
+@@ -853,6 +853,13 @@ class RatOS:
+ 		# a critical RatOS initialization order failure. We cannot continue safely.
+ 		# We don't just call CALCULATE_PRINTABLE_AREA here as this should never
+ 		# happen during normal operation, and the cause should be investigated.
++
++		# The macro objects are looked up in the klippy:connect handler. A status
++		# query can arrive before that, for example while klippy is still waiting
++		# for an MCU serial port to appear after a firmware restart.
++		if none_if_not_valid and (self.gm_calculate_printable_area is None or self.gm_ratos is None):
++			return (None, None)
++
+ 		cpa_done = bool(self.gm_calculate_printable_area.variables['calculated'])
+ 		if not cpa_done:
+ 			if none_if_not_valid:
+PATCH_EOF
+	if [ "${rc}" -eq 0 ]; then
+		restart_klipper=yes
+	fi
+}
+
+fix_klippy_startup_race
+
+if [ "${restart_klipper}" = yes ]; then
+	if [ "${RESTART_SERVICES}" = yes ]; then
+		echo "Restarting the Klipper service to load the changed files"
+		# Through Moonraker, so that no sudo password is needed.
+		if ! curl -s -f -m 30 -o /dev/null -X POST \
+			"http://127.0.0.1:7125/machine/services/restart?service=klipper"; then
+			echo "Could not restart Klipper through Moonraker. Restart it by hand:"
+			echo "  sudo systemctl restart klipper"
+		fi
+	else
+		echo "Restart the Klipper service to load the changed files"
+	fi
+fi
+
+echo "Done: ${applied} applied, ${skipped} skipped, ${failed} failed"
+[ "${failed}" -eq 0 ]
