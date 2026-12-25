@@ -15,7 +15,7 @@ DOWNLOAD_URL_IMAGE="https://downloads.raspberrypi.com/raspios_oldstable_lite_arm
 # Install the configurator from the monorepo deployment branch
 # (app/ + configuration/ in one repository).
 RATOS_CONFIGURATOR_SHIP="https://github.com/matti125/RatOS-configurator.git"
-RATOS_CONFIGURATOR_BRANCH="bookworm-deployment"
+RATOS_CONFIGURATOR_BRANCH="mainline-deployment"
 
 # Same as config/raspberry/default, except:
 # - udev_fix dropped (only relevant to Bullseye's udev)
@@ -32,8 +32,8 @@ export RATOS_CONFIGURATOR_SHIP
 export RATOS_CONFIGURATOR_BRANCH
 export MODULES
 
-# RatOS needs its own Klipper fork: the configurator's klippy extras (fastconfig)
-# crash mainline Klipper as soon as a frontend queries the config. The branch tip
-# is what the configurator's moonraker.conf pins.
-export KLIPPER_REPO_SHIP="https://github.com/Rat-OS/klipper.git"
-export KLIPPER_REPO_BRANCH="ratos/v2.1.x"
+# RatOS needs its own Klipper fork: six RatOS patches on top of mainline Klipper.
+# The branch tip is what the configurator's moonraker.conf pins, and the
+# configurator's mainline-deployment branch carries the klippy extras ported to it.
+export KLIPPER_REPO_SHIP="https://github.com/matti125/klipper.git"
+export KLIPPER_REPO_BRANCH="ratos/mainline"
