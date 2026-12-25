@@ -14,12 +14,13 @@ DOWNLOAD_URL_IMAGE="https://downloads.raspberrypi.com/raspios_oldstable_lite_arm
 
 # Install the configurator from the monorepo deployment branch
 # (app/ + configuration/ in one repository).
-RATOS_CONFIGURATOR_BRANCH="v2.1.x-deployment-2"
+RATOS_CONFIGURATOR_SHIP="https://github.com/matti125/RatOS-configurator.git"
+RATOS_CONFIGURATOR_BRANCH="bookworm-deployment"
 
 # Same as config/raspberry/default, except:
 # - udev_fix dropped (only relevant to Bullseye's udev)
 # - hotspot replaced by hotspot_nm (Bookworm uses NetworkManager)
-MODULES="base,pkgupgrade,network,piconfig,klipper,node,is_req_preinstall,moonraker,ratos(mainsail,crowsnest,linear_movement_analysis,timelapse,klipperscreen,rpi_mcu,disable-services(hotspot_nm),dfu-util),zram,post_flash_fixes,password-for-sudo,postrename"
+MODULES="base,pkgupgrade,network,piconfig,klipper,node,is_req_preinstall,moonraker,ratos(mainsail,crowsnest,linear_movement_analysis,timelapse,klipperscreen,rpi_mcu,disable-services(hotspot_nm),dfu-util),zram,password-for-sudo,postrename"
 
 # export variables
 export BASE_ARCH
@@ -27,6 +28,7 @@ export BASE_DISTRO
 export BASE_BOOT_MOUNT_PATH
 export DOWNLOAD_URL_CHECKSUM
 export DOWNLOAD_URL_IMAGE
+export RATOS_CONFIGURATOR_SHIP
 export RATOS_CONFIGURATOR_BRANCH
 export MODULES
 
