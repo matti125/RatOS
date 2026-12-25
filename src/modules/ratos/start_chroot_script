@@ -125,6 +125,16 @@ ls -la /usr/local/bin
 # Install RatOS Configuration
 sudo -u "${BASE_USER}" /home/"${BASE_USER}"/printer_data/config/RatOS/scripts/ratos-install.sh
 
+# Install the Python packages RatOS's Klipper extensions import (pygam for
+# beacon_adaptive_heat_soak). ratos-install.sh does not do this: only
+# ratos-update.sh does, so a freshly flashed image could not start Klipper
+# with a Beacon configuration until its first RatOS update.
+RATOS_KLIPPY_REQUIREMENTS=/home/"${BASE_USER}"/printer_data/config/RatOS/klippy/requirements.txt
+if [ -f "${RATOS_KLIPPY_REQUIREMENTS}" ]; then
+    sudo -u "${BASE_USER}" /home/"${BASE_USER}"/klippy-env/bin/pip install -r "${RATOS_KLIPPY_REQUIREMENTS}"
+    sudo -u "${BASE_USER}" /home/"${BASE_USER}"/klippy-env/bin/python -c 'import pygam'
+fi
+
 # Create variant file
 echo "${BASE_DISTRO}" > /etc/"${BASE_DISTRO}"-variant
 
