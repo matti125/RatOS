@@ -15,7 +15,7 @@ DOWNLOAD_URL_IMAGE="https://downloads.raspberrypi.com/raspios_oldstable_lite_arm
 # Install the configurator from the monorepo deployment branch
 # (app/ + configuration/ in one repository).
 RATOS_CONFIGURATOR_SHIP="https://github.com/matti125/RatOS-configurator.git"
-RATOS_CONFIGURATOR_BRANCH="mainline-deployment"
+RATOS_CONFIGURATOR_BRANCH="kalico-deployment"
 
 # Same as config/raspberry/default, except:
 # - udev_fix dropped (only relevant to Bullseye's udev)
@@ -32,8 +32,13 @@ export RATOS_CONFIGURATOR_SHIP
 export RATOS_CONFIGURATOR_BRANCH
 export MODULES
 
-# RatOS needs its own Klipper fork: six RatOS patches on top of mainline Klipper.
-# The branch tip is what the configurator's moonraker.conf pins, and the
-# configurator's mainline-deployment branch carries the klippy extras ported to it.
-export KLIPPER_REPO_SHIP="https://github.com/matti125/klipper.git"
-export KLIPPER_REPO_BRANCH="ratos/mainline"
+# Kalico experiment: Kalico with the RatOS patches ported to it, installed in
+# ~/klipper like Klipper. The branch tip is what the configurator's moonraker.conf
+# pins, and the configurator's kalico-deployment branch carries the klippy extras
+# that run on Kalico.
+export KLIPPER_REPO_SHIP="https://github.com/matti125/kalico.git"
+export KLIPPER_REPO_BRANCH="ratos/kalico"
+
+# The input shaper preinstall step pins an old numpy by default. Kalico needs
+# numpy 2; use the version its own requirements pin.
+export IS_REQ_PREINSTALL_PIP="numpy==2.2.2"
