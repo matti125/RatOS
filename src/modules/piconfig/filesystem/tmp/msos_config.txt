@@ -43,6 +43,13 @@ gpu_mem=256
 ## BTT Pi TFT's touch don't work with KMS on pi4 so we use FKMS for now.
 dtoverlay=vc4-fkms-v3d
 
+[pi5]
+## Allow booting from, and running, USB disks on power supplies that do
+## not identify themselves as 5A. Without this the Pi 5 stops at boot and
+## asks for a 5A supply, and limits the USB ports to 600mA in total.
+## The supply must still be able to deliver what the Pi and the disk draw.
+usb_max_current_enable=1
+
 [all]
 
 ## SPI Interface is enabled by default for Input Shaper
