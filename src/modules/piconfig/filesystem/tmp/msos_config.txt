@@ -44,6 +44,7 @@ gpu_mem=256
 dtoverlay=vc4-fkms-v3d
 
 [pi5]
+## TEMPORARY: test-rig workaround, remove before this image is released.
 ## Allow booting from, and running, USB disks on power supplies that do
 ## not identify themselves as 5A. Without this the Pi 5 stops at boot and
 ## asks for a 5A supply, and limits the USB ports to 600mA in total.
